@@ -5,7 +5,7 @@ $fn = 200;
 fit_tolerance = 0.3; // for snug fit
 
 trackpad_w = 160 + fit_tolerance;
-trackpad_h = 114.9 + fit_tolerance;
+trackpad_h = 114.7 + fit_tolerance;
 trackpad_r = 4 + fit_tolerance;
 
 trackpad_larger_h = 10;
@@ -20,11 +20,11 @@ w = trackpad_w - 2 * ledge; // inner space size
 // r = 2;
 r = trackpad_r;
 
-angle = 45; // tenting angle
+angle = 48; // tenting angle
 
-gusset_size = 50; // derive size of the supporting triangles inserts 
-thickness = 16; // horizontal offset from the inner space
-slab_depth = 16; // depth of the part, e.g. virtically in physical world
+gusset_size = 40; // derive size of the supporting triangles inserts 
+thickness = 12; // horizontal offset from the inner space
+slab_depth = 12; // depth of the part, e.g. virtically in physical world
 
 upper_w = w + 2 * thickness;
 slab_h = h + 2 * thickness;
@@ -34,6 +34,8 @@ outer_r = r + thickness;
 
 hole_rad = 6 / 2; //connector hole size
 hole_dist = 16; //connector hole size
+
+upper_dz = 9; // how much lower the upper part should be relative to just rotation around the right end
 
 module rrect(width, height, r) {
   w = width - 2 * r;
@@ -47,6 +49,7 @@ module rrect(width, height, r) {
 }
 
 module up(delta) { translate(v=[0, 0, delta]) children(); }
+module down(delta) { translate(v=[0, 0, -delta]) children(); }
 
 module left(delta) { translate(v=[-delta, 0, 0]) children(); }
 module right(delta) { translate(v=[delta, 0, 0]) children(); }
@@ -75,12 +78,13 @@ module triangular_gusset(angle, size, depth) {
 // slab(w=w, h=h, depth=ledge_h, wall=10, r=r);
 
 module structure() {
+  upper_part_dz = sin(angle) * upper_w / 2 - upper_dz;
 
   difference() {
     union() {
       hollow_slab(w=lower_w, h=slab_h, depth=slab_depth, inner_wall=thickness, r=outer_r);
 
-      up(sin(angle) * upper_w / 2)
+      up(upper_part_dz)
         right((lower_w - cos(angle) * upper_w) / 2 - 0) rotate([0, angle, 0])
             hollow_slab(w=upper_w, h=slab_h, depth=slab_depth, inner_wall=thickness, r=outer_r);
 
@@ -88,23 +92,33 @@ module structure() {
           triangular_gusset(angle=angle, size=gusset_size, depth=slab_h);
       // cube([gusset_size, slab_h, gusset_size], center=true);
     }
+
+    // outer side trim buffer, e.g distance around the part
+    buffer = 20;
+
     // inner part of the lower part
     slab(width=lower_w - 2 * thickness, height=h, depth=gusset_size, r=r);
+    // below the lower part
+    down((slab_depth + gusset_size) / 2) slab(width=lower_w + buffer, height=slab_h + buffer, depth=gusset_size, r=1);
 
     // inner part of the upper part and trackpad itself
-    up(sin(angle) * upper_w / 2)
+    up(upper_part_dz)
       right((lower_w - cos(angle) * upper_w) / 2 - 0) rotate([0, angle, 0]) {
+          //trackpad cutout
           up((slab_depth - trackpad_larger_h) / 2 + sin(trackpad_slope_angle) * trackpad_h / 2 + 0.1)
             front(sin(trackpad_slope_angle) * (trackpad_larger_h - trackpad_lower_h) / 2)
               // front((trackpad_h / cos(trackpad_slope_angle) - trackpad_h) / 2)
               rotate([-trackpad_slope_angle, 0, 0])
                 trackpad_shape();
+          // inner part to clear out intersection artifacts
           slab(width=w, height=h, depth=slab_depth * 2, r=r);
+          // everything above the upper slab
+          up((slab_depth + gusset_size) / 2) slab(width=upper_w, height=slab_h, depth=gusset_size, r=1);
+          // outside side trim around upper slab
+          hollow_slab(w=upper_w + 2 * buffer, h=slab_h + 2 * buffer, depth=upper_w * sin(angle), inner_wall=buffer, r=outer_r + buffer);
         }
 
-    // outer side trimmed by the lower part vertically 
-    buffer = 20;
-    hollow_slab(w=lower_w + 2 * buffer, h=slab_h + 2 * buffer, depth=upper_w * sin(angle), inner_wall=buffer, r=outer_r + buffer);
+    // hollow_slab(w=lower_w + 2 * buffer, h=slab_h + 2 * buffer, depth=upper_w * sin(angle), inner_wall=buffer, r=outer_r + buffer);
 
     // connector holes
     left(lower_w / 2 - thickness / 2) {
@@ -121,6 +135,7 @@ module structure() {
       left(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
       right(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
     }
+    // end of connector holes
   }
 }
 
