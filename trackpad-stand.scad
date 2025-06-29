@@ -1,0 +1,164 @@
+$fn = 200;
+// $fn = 30;
+
+// gap around the trackpad itself
+fit_tolerance = 0.3; // for snug fit
+
+trackpad_w = 160 + fit_tolerance;
+trackpad_h = 114.9 + fit_tolerance;
+trackpad_r = 4 + fit_tolerance;
+
+trackpad_larger_h = 10;
+trackpad_lower_h = 4.0;
+trackpad_slope_angle = atan2(trackpad_larger_h - trackpad_lower_h, trackpad_h);
+
+ledge = 4; // what is the platform trim size for the trackpad
+
+// depth = 4.9;
+h = trackpad_h - 2 * ledge; // inner space size
+w = trackpad_w - 2 * ledge; // inner space size
+// r = 2;
+r = trackpad_r;
+
+angle = 45; // tenting angle
+
+gusset_size = 50; // derive size of the supporting triangles inserts 
+thickness = 16; // horizontal offset from the inner space
+slab_depth = 16; // depth of the part, e.g. virtically in physical world
+
+upper_w = w + 2 * thickness;
+slab_h = h + 2 * thickness;
+
+lower_w = upper_w * cos(angle) + 2;
+outer_r = r + thickness;
+
+hole_rad = 6 / 2; //connector hole size
+hole_dist = 16; //connector hole size
+
+module rrect(width, height, r) {
+  w = width - 2 * r;
+  h = height - 2 * r;
+  hull() {
+    for (p = [[w, h], [w, -h], [-w, -h], [-w, h]]) {
+      // echo(p);
+      translate(v=p / 2) circle(r=r);
+    }
+  }
+}
+
+module up(delta) { translate(v=[0, 0, delta]) children(); }
+
+module left(delta) { translate(v=[-delta, 0, 0]) children(); }
+module right(delta) { translate(v=[delta, 0, 0]) children(); }
+
+module front(delta) { translate(v=[0, -delta, 0]) children(); }
+module back(delta) { translate(v=[0, delta, 0]) children(); }
+
+module hollow_slab(w, h, depth, inner_wall, r) {
+  difference() {
+    slab(width=w, height=h, depth=depth, r=r);
+    slab(width=w - 2 * inner_wall, height=h - 2 * inner_wall, depth=depth, r=r - inner_wall);
+  }
+}
+
+module slab(width, height, depth, r) {
+  linear_extrude(height=depth, center=true) rrect(width=width, height=height, r=r);
+}
+
+// New module for triangular gusset
+module triangular_gusset(angle, size, depth) {
+  linear_extrude(height=depth, center=true) {
+    polygon(points=[[0, 0], [size, 0], [size - size * cos(angle), size * sin(angle)]]);
+  }
+}
+
+// slab(w=w, h=h, depth=ledge_h, wall=10, r=r);
+
+module structure() {
+
+  difference() {
+    union() {
+      hollow_slab(w=lower_w, h=slab_h, depth=slab_depth, inner_wall=thickness, r=outer_r);
+
+      up(sin(angle) * upper_w / 2)
+        right((lower_w - cos(angle) * upper_w) / 2 - 0) rotate([0, angle, 0])
+            hollow_slab(w=upper_w, h=slab_h, depth=slab_depth, inner_wall=thickness, r=outer_r);
+
+      right(lower_w / 2 - gusset_size) rotate([90, 0, 0])
+          triangular_gusset(angle=angle, size=gusset_size, depth=slab_h);
+      // cube([gusset_size, slab_h, gusset_size], center=true);
+    }
+    // inner part of the lower part
+    slab(width=lower_w - 2 * thickness, height=h, depth=gusset_size, r=r);
+
+    // inner part of the upper part and trackpad itself
+    up(sin(angle) * upper_w / 2)
+      right((lower_w - cos(angle) * upper_w) / 2 - 0) rotate([0, angle, 0]) {
+          up((slab_depth - trackpad_larger_h) / 2 + sin(trackpad_slope_angle) * trackpad_h / 2 + 0.1)
+            front(sin(trackpad_slope_angle) * (trackpad_larger_h - trackpad_lower_h) / 2)
+              // front((trackpad_h / cos(trackpad_slope_angle) - trackpad_h) / 2)
+              rotate([-trackpad_slope_angle, 0, 0])
+                trackpad_shape();
+          slab(width=w, height=h, depth=slab_depth * 2, r=r);
+        }
+
+    // outer side trimmed by the lower part vertically 
+    buffer = 20;
+    hollow_slab(w=lower_w + 2 * buffer, h=slab_h + 2 * buffer, depth=upper_w * sin(angle), inner_wall=buffer, r=outer_r + buffer);
+
+    // connector holes
+    left(lower_w / 2 - thickness / 2) {
+      front(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+      back(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+    }
+
+    front(slab_h / 2 - thickness / 2) {
+      left(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+      right(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+    }
+
+    back(slab_h / 2 - thickness / 2) {
+      left(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+      right(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+    }
+  }
+}
+
+module standalone_test_case() {
+  outer_w = w + 2 * wall;
+  outer_h = h + 2 * wall;
+  outer_r = r + wall;
+
+  power_cutout = [8, 2, 10];
+  power_cutout_pos = [w / 2 - 11, h / 2, 4]; // to the center of the button
+
+  difference() {
+    hollow_slab(w=outer_w, h=outer_h, depth=trackpad_larger_h, inner_wall=wall, r=outer_r);
+    up(trackpad_lower_h + (trackpad_larger_h - trackpad_lower_h) / 2) rotate([trackpad_slope_angle, 0, 0])
+        cube(size=[outer_w * 2, outer_w * 2, trackpad_larger_h], center=true);
+    translate(power_cutout_pos)
+      cube(power_cutout, center=true);
+  }
+}
+
+module trackpad_shape() {
+  w = trackpad_w;
+  h = trackpad_h;
+  r = trackpad_r;
+
+  power_cutout = [8, 2, 10];
+  power_cutout_pos = [w / 2 - 11, h / 2, 4]; // to the center of the button
+
+  difference() {
+    union() {
+      slab(width=w, height=h, depth=trackpad_larger_h, r=r);
+      translate(power_cutout_pos)
+        cube(power_cutout, center=true);
+    }
+    up(trackpad_lower_h + (trackpad_larger_h - trackpad_lower_h) / 2) rotate([trackpad_slope_angle, 0, 0])
+        cube(size=[w * 2, w * 2, trackpad_larger_h], center=true);
+  }
+}
+
+// trackpad_shape();
+structure();
