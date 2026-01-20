@@ -1,0 +1,131 @@
+// Parametric variables
+define boxWidth 4
+define boxDepth 3
+define boxHeight 2
+define wallThickness 0.1
+define lidThickness 0.15
+define hingeRadius 0.08
+
+// Rectangular cutout dimensions
+define cutoutWidth 0.4
+define cutoutDepth 0.3
+define cutoutHeight 0.25
+
+// Lid dimensions - SAME AS BOX
+define lidWidth boxWidth  // Changed from boxWidth + 0.2
+define lidDepth boxDepth  // Changed from boxDepth + 0.2
+
+// Hinge pin parameters
+define hingePinLength cutoutWidth * 0.6
+define hingeYOffset cutoutDepth / 2
+
+// Calculate inner dimensions
+define innerWidth boxWidth - (wallThickness * 2)
+define innerDepth boxDepth - (wallThickness * 2)
+define innerHeight boxHeight - wallThickness
+
+// Define colors
+define woodColor 0.55 0.35 0.2  // Brown wood color
+define lightWood 0.75 0.55 0.35  // Lighter wood for lid
+define steelBlue 0.27 0.51 0.71  // Steel blue
+define redPin 0.8 0.3 0.2  // Reddish color for pins
+
+// Lid opening angle
+define lidAngle -0.15  // Negative for opening upward
+
+// MAIN BOX
+union {
+    // Main box base with wood color
+    difference {
+        color woodColor
+        cube {
+            size boxWidth boxDepth boxHeight
+        }
+        cube {
+            size innerWidth innerDepth innerHeight
+            position 0 0 (wallThickness / 2)
+        }
+    }
+    
+    // Left raised hinge section - steel blue
+    difference {
+        translate (-boxWidth/2 + cutoutWidth/2) (-boxDepth/2 + cutoutDepth/2) (boxHeight/2 + cutoutHeight/2)
+        color steelBlue
+        cylinder  {
+            orientation 0.5 0 0
+            size cutoutWidth cutoutWidth cutoutWidth
+        }
+        cylinder {
+            orientation 0.5 0 0
+            size hingeRadius * 2.2 cutoutWidth * 1.1
+            detail 24
+        }
+    }
+    
+    // Right raised hinge section - steel blue
+    difference {
+        translate (boxWidth/2 - cutoutWidth/2) (-boxDepth/2 + cutoutDepth/2) (boxHeight/2 + cutoutHeight/2)
+        color steelBlue
+        cylinder  {
+            orientation 0.5 0 0
+            size cutoutWidth cutoutWidth cutoutWidth
+        }
+        cylinder {
+            orientation 0.5 0 0
+            size hingeRadius * 2.2 cutoutWidth * 1.1
+            detail 24
+        }
+    }
+}
+
+// LID WITH HINGE PINS (rotated open)
+group {
+    // Position lid at correct height with pins in holes
+    translate 0 0 (boxHeight/2 + cutoutHeight/2)
+    // Move rotation pivot to hinge line (back edge of lid)
+    translate 0 (-lidDepth/2 + hingeYOffset) 0
+    // Rotate around X-axis (hinge axis)
+    rotate  0 0 lidAngle
+    // Move pivot back
+    translate 0 (lidDepth/2 - hingeYOffset) 0
+    
+    union {
+        // Lid with cutouts
+        difference {
+            color lightWood
+            cube {
+                size lidWidth lidDepth lidThickness
+            }
+            
+            // Left cutout
+            cube {
+                size cutoutWidth cutoutDepth lidThickness * 1.1
+                position (-lidWidth/2 + cutoutWidth/2) (-lidDepth/2 + cutoutDepth/2) 0
+            }
+            
+            // Right cutout
+            cube {
+                size cutoutWidth cutoutDepth lidThickness * 1.1
+                position (lidWidth/2 - cutoutWidth/2) (-lidDepth/2 + cutoutDepth/2) 0
+            }
+        }
+        
+        // Left hinge pin - red
+        color redPin
+        cylinder {
+            size hingeRadius * 2 hingePinLength
+            detail 24
+            orientation 0.5 0 0
+            position (-lidWidth/2 + cutoutWidth/2 + hingePinLength/2) (-lidDepth/2 + hingeYOffset) 0
+        }
+        
+        // Right hinge pin - red
+        color redPin
+        cylinder {
+            size hingeRadius * 2 hingePinLength
+            detail 24
+            orientation 0.5 0 0
+            position (lidWidth/2 - cutoutWidth/2 - hingePinLength/2) (-lidDepth/2 + hingeYOffset) 0
+        }
+    }
+}

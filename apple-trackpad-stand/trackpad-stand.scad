@@ -12,17 +12,17 @@ trackpad_larger_h = 10;
 trackpad_lower_h = 4.0;
 trackpad_slope_angle = atan2(trackpad_larger_h - trackpad_lower_h, trackpad_h);
 
-ledge = 4; // what is the platform trim size for the trackpad
+ledge = 7; // what is the platform trim size for the trackpad
 
 // depth = 4.9;
 h = trackpad_h - 2 * ledge; // inner space size
 w = trackpad_w - 2 * ledge; // inner space size
 // r = 2;
-r = trackpad_r;
+r = trackpad_r - 3;
 
-angle = 48; // tenting angle
+angle = 30; // tenting angle
 
-gusset_size = 40; // derive size of the supporting triangles inserts 
+gusset_size = 66; // derive size of the supporting triangles inserts 
 thickness = 12; // horizontal offset from the inner space
 slab_depth = 12; // depth of the part, e.g. virtically in physical world
 
@@ -30,12 +30,14 @@ upper_w = w + 2 * thickness;
 slab_h = h + 2 * thickness;
 
 lower_w = upper_w * cos(angle) + 2;
+
 outer_r = r + thickness;
 
 hole_rad = 6 / 2; //connector hole size
 hole_dist = 16; //connector hole size
 
-upper_dz = 9; // how much lower the upper part should be relative to just rotation around the right end
+// IMPORTANT: this is might be computed but I was lazy, hence this needs to be tweaked manually for a given angle
+upper_dz = 4; // how much lower the upper part should be relative to just rotation around the right end
 
 module rrect(width, height, r) {
   w = width - 2 * r;
@@ -126,15 +128,15 @@ module structure() {
       back(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
     }
 
-    front(slab_h / 2 - thickness / 2) {
-      left(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
-      right(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
-    }
+    front(slab_h / 2 - thickness / 2) left(hole_dist / 2) {
+        left(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+        right(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+      }
 
-    back(slab_h / 2 - thickness / 2) {
-      left(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
-      right(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
-    }
+    back(slab_h / 2 - thickness / 2) left(hole_dist / 2) {
+        left(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+        right(hole_dist / 2) cylinder(h=slab_depth, r=hole_rad, center=true);
+      }
     // end of connector holes
   }
 }
@@ -174,6 +176,34 @@ module trackpad_shape() {
         cube(size=[w * 2, w * 2, trackpad_larger_h], center=true);
   }
 }
+// module supporter() {
+//   // it should be touching the upper part with slight tension
+//   // and go only half way down in the lower part fo ease of pulling it out
+//   touch_h = sin(angle) * upper_w - slab_depth / 2 * sin(angle) - upper_dz + 0.5 - slab_depth / 2;
+
+//   affordance = 0.1;
+
+//   rad = hole_rad - affordance;
+
+//   union() {
+//     for (pos = [-hole_dist / 2, hole_dist / 2])
+//       back(pos)
+//         hull() {
+//           up(touch_h - rad) {
+//             sphere(r=rad);
+//           }
+//           cylinder(h=1, r=rad, center=false);
+//         }
+
+//     connector_w = hole_dist + rad * 2;
+//     up((slab_depth + rad) / 2)
+//       rotate([0, 0, 90])
+//         slab(width=connector_w, height=rad * 2, depth=rad * 2, r=rad);
+//   }
+// }
 
 // trackpad_shape();
 structure();
+
+// left(lower_w / 2 - thickness / 2)
+//   supporter();
